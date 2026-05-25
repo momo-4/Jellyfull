@@ -28,6 +28,7 @@ class NfoMaker:
         "Crime": "犯罪",
         "Adventure": "冒险",
         "Science Fiction": "科幻",
+        "Sci-fi": "科幻",
         "Fantasy": "奇幻",
         "Mystery": "悬疑",
         "Family": "家庭",
