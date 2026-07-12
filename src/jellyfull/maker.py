@@ -80,9 +80,7 @@ class NfoMaker:
             "year": year,
             "premiered": year + "-01-01",
             "releasedate": year + "-01-01",
-            "genre": [
-                cn for g in data["genre"] if (cn := self._convert_genre(g)) is not None
-            ],
+            "genre": self.localize_genres(data["genre"]),
             "tag": [
                 self._language_map.get(lang.strip().lower(), lang)
                 for lang in data.get("language", [])
@@ -162,3 +160,12 @@ class NfoMaker:
     @classmethod
     def _convert_genre(cls, genre: str) -> str | None:
         return cls._GENRE_LOOKUP.get(genre.strip().lower())
+
+    @classmethod
+    def localize_genres(cls, genres: list[str]) -> list[str]:
+        """Map raw NeoDB genres to Chinese, dropping any without a mapping.
+
+        Shared by NFO generation and the GUI preview so both show the same
+        result.
+        """
+        return [cn for g in genres if (cn := cls._convert_genre(g)) is not None]

@@ -26,6 +26,11 @@ def resolve_mode(choice: str) -> str:
     raise ValueError(f"Mode {choice} is not supported.")
 
 
+def localize_genres(genres: list[str]) -> list[str]:
+    """Map raw NeoDB genres to their Chinese labels (drops the unmapped)."""
+    return maker.NfoMaker.localize_genres(genres)
+
+
 def fetch_metadata(url: str, token: str | None = None) -> dict[str, Any]:
     """Resolve a public URL to NeoDB metadata via fetch-then-detail."""
     r = retriever.NeoDBRetriever(token=token)

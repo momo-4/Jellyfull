@@ -1,13 +1,14 @@
-"""Generate a Windows version-resource file from the package __version__."""
+"""Generate a Windows version-resource file from the package __version__.
+
+Windows-only metadata (shown in the exe's Properties -> Details). Kept as a
+single source of truth: the version comes from src/jellyfull/__init__.py.
+"""
 
 import os
 
 from jellyfull import __version__
 
-parts = (__version__.split(".") + ["0", "0", "0", "0"])[:4]
-vers = ",".join(parts)
-
-template = f"""VSVersionInfo(
+_TEMPLATE = """VSVersionInfo(
   ffi=FixedFileInfo(
     filevers=({vers}),
     prodvers=({vers}),
@@ -18,9 +19,9 @@ template = f"""VSVersionInfo(
       StringTable('040904B0', [
         StringStruct('CompanyName', 'momo'),
         StringStruct('FileDescription', 'Jellyfull - Jellyfin 媒体元数据刮削工具'),
-        StringStruct('FileVersion', '{__version__}'),
+        StringStruct('FileVersion', '{version}'),
         StringStruct('ProductName', 'Jellyfull'),
-        StringStruct('ProductVersion', '{__version__}'),
+        StringStruct('ProductVersion', '{version}'),
         StringStruct('LegalCopyright', 'GPL-3.0-or-later'),
       ])
     ]),
@@ -29,7 +30,15 @@ template = f"""VSVersionInfo(
 )
 """
 
-out = os.path.join(os.path.dirname(__file__), "version_info.txt")
-with open(out, "w", encoding="utf-8") as f:
-    f.write(template)
-print(f"wrote {out} (version {__version__})")
+
+def generate() -> str:
+    """Write version_info.txt next to this file; return its path."""
+    vers = ",".join((__version__.split(".") + ["0", "0", "0", "0"])[:4])
+    out = os.path.join(os.path.dirname(__file__), "version_info.txt")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(_TEMPLATE.format(vers=vers, version=__version__))
+    return out
+
+
+if __name__ == "__main__":
+    print(f"wrote {generate()} (version {__version__})")

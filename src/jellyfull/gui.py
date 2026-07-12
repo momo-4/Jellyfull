@@ -119,7 +119,7 @@ class App:
             f"原名：{data.get('orig_title', '')}",
             f"年份：{data.get('year', '')}",
             f"评分：{data.get('rating', '')}",
-            f"类型：{'、'.join(data.get('genre', []))}",
+            f"类型：{'、'.join(core.localize_genres(data.get('genre', [])))}",
             f"导演：{'、'.join(data.get('director', []))}",
             f"演员：{'、'.join(data.get('actor', []))}",
             "",
