@@ -9,6 +9,10 @@ __pycache__/
 # Local files to ignore
 local/
 
+# Build artifacts
+dist/
+*.egg-info/
+
 # Cache files to ignore
 .mypy_cache/
 .ruff_cache/

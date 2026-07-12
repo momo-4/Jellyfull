@@ -5,7 +5,7 @@ description = "Jellyfull is a Python module to help you getting metadata for Jel
 authors = [{"name" = "momo", "email" = "momo_@toke.com"}]
 readme = "README.md"
 requires-python = ">=3.10"
-license = "Apache-2.0"
+license = "GPL-3.0-or-later"
 dependencies = [
 	"requests>=2.26.0"
 ]

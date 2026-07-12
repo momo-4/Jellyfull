@@ -73,4 +73,4 @@ Jellyfin的元数据模型中，连续剧和电视单季是两种不同的类型
 - [NeoDB](https://github.com/neodb-social/neodb)
 
 ## License
-Apache-2.0
+GNU General Public License v3.0 or later（GPL-3.0-or-later）
