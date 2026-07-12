@@ -1,8 +1,7 @@
 import tkinter as tk
 from tkinter import filedialog
 
-import maker
-import retriever
+from jellyfull import maker, retriever
 
 
 def main():
