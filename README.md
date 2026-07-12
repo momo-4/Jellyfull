@@ -1,5 +1,5 @@
 # Jellyfull - 适用于Jellyfin的媒体元数据刮削工具
-Jellyfull是一个用于Jellyfin的媒体元数据刮削工具，它可以从豆瓣、TMDB、TVDB、IMDB、Bangumi等网站获取电影、电视剧、动漫等媒体的元数据信息，并将其保存到Jellyfin的数据库中。
+Jellyfull是一个用于Jellyfin的媒体元数据刮削工具，它可以从豆瓣、TMDB、TVDB、IMDB、Bangumi等网站获取电影、电视剧、动漫等媒体的元数据信息，并生成 Jellyfin 可识别的 NFO 文件。
 Jellyfull目前只适用于简体中文环境，未来可能会支持更多语言。
 
 ## 安装
@@ -10,26 +10,27 @@ uv sync
 ```
 
 ## 用法
-### 交互式
+### 图形界面
 ```cmd
 uv run jellyfull
-> 请输入媒体的类型:
-1 - 电影
-2 - 连续剧
-3 - 电视单季
-2
-
-> 请输入需要刮削的电影或剧集的网址^u^
-  （支持豆瓣、IGDB、IMDB、TMDB、Bangumi等链接）
-https://movie.douban.com/subject/30291583/
-
->回车后选择需要刮削的电影文件或电视剧文件夹路径（Jellyfull会启动文件系统窗口）
-  <假装你选择了 D:/我们由奇迹构成/>  
-  
-处理地址为 D:/我们由奇迹构成/
-成功创建NFO文件
 ```
+启动后在同一个窗口里完成整个流程：
+
+1. 选择媒体类型（电影 / 连续剧 / 电视单季）
+2. 粘贴媒体的公开网址（支持豆瓣、IGDB、IMDB、TMDB、Bangumi 等链接）
+3. 点击「获取并预览」，确认刮到的标题、年份、类型、演员等信息是否正确
+4. 点击「选择…」选中电影文件或剧集文件夹
+5. 点击「生成 NFO」，NFO 文件即写入对应目录
+
 ### 直接调用模组
+```python
+from jellyfull import core
+
+# 网址 -> NeoDB 元数据 -> 写入 NFO
+data = core.fetch_metadata('https://movie.douban.com/subject/30291583/')
+core.make_nfo(data=data, mode='tvshow', path=r'D:/我们由奇迹构成/')
+```
+如需更细的控制，也可以直接使用底层的 `retriever` 与 `maker`：
 ```python
 from jellyfull import retriever, maker
 
@@ -42,6 +43,15 @@ m.parse_from_neodb(data=r2, mode='tvshow')
 m.make()
 m.save()
 ```
+
+## 认证（可选）
+Jellyfull 默认以匿名方式调用 NeoDB 的公开 API，一般足够。如果遇到频繁限流，可在 [NeoDB 开发者页面](https://neodb.social/developer/) 生成一个个人访问令牌，并设置环境变量：
+```cmd
+set NEODB_TOKEN=<your token>   # Windows
+export NEODB_TOKEN=<your token> # macOS / Linux
+```
+设置后请求会自动带上该令牌
+
 
 ## Jellyfull没有什么功能
 - jellyfull不会自动刮削，需要手动输入网址，通过人脑代替文本识别
