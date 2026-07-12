@@ -5,13 +5,13 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
-from jellyfull import core
+from jellyfull import __version__, core
 
 
 class App:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        root.title("Jellyfull")
+        root.title(f"Jellyfull {__version__}")
         root.minsize(560, 480)
 
         self.mode = tk.StringVar(value="movie")

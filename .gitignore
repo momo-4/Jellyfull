@@ -11,7 +11,12 @@ local/
 
 # Build artifacts
 dist/
+build/
 *.egg-info/
+version_info.txt
+
+# PyInstaller
+*.spec
 
 # Cache files to ignore
 .mypy_cache/
