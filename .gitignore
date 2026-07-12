@@ -12,3 +12,6 @@ local/
 # Cache files to ignore
 .mypy_cache/
 .ruff_cache/
+
+# Test and coverage files to ignore
+.coverage

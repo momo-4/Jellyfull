@@ -43,7 +43,9 @@ class NeoDBRetriever:
                 return result
             # NeoDB is fetching an uncataloged item; wait and retry
             time.sleep(3)
-        raise ValueError(f"NeoDB did not return data for {url} in time, try again later")
+        raise ValueError(
+            f"NeoDB did not return data for {url} in time, try again later"
+        )
 
     def retrieve_from_uuid(self, uuid: str, mode: str) -> dict:
         """Retrieve data with NeoDB UUID

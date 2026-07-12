@@ -1,0 +1,185 @@
+import pytest
+
+from jellyfull.maker import NfoMaker
+
+
+def _sample_data() -> dict:
+    return {
+        "year": 2019,
+        "description": "一部剧情片",
+        "title": "我们由奇迹构成",
+        "orig_title": "僕らは奇跡でできている",
+        "localized_title": [
+            {"text": "我们由奇迹构成"},
+            {"text": "We Are Made of Miracles"},
+        ],
+        "director": ["名岛启二"],
+        "playwright": ["桥部敦子"],
+        "rating": 8.5,
+        "genre": ["Drama", "Comedy"],
+        "language": ["ja"],
+        "actor": ["高桥一生", "荣仓奈奈"],
+        "imdb": "tt9314772",
+    }
+
+
+def test_parse_from_neodb_rejects_unknown_mode() -> None:
+    """parse_from_neodb should reject modes outside the valid set."""
+    # Given: a maker and an invalid mode
+    maker = NfoMaker("/some/path")
+
+    # When / Then: parsing with a bogus mode raises
+    with pytest.raises(ValueError, match="not supported"):
+        maker.parse_from_neodb(data=_sample_data(), mode="album")
+
+
+def test_parse_from_neodb_maps_genre_to_chinese() -> None:
+    """Genres should be converted to their Chinese labels."""
+    # Given: data with English genres
+    maker = NfoMaker("/media/show")
+
+    # When: parsing as a tvshow
+    meta = maker.parse_from_neodb(data=_sample_data(), mode="tvshow")
+
+    # Then: genres are the mapped Chinese values
+    assert meta["genre"] == ["剧情", "喜剧"]
+
+
+def test_parse_from_neodb_drops_unmapped_genre() -> None:
+    """Genres with no mapping should be dropped, not passed through raw."""
+    # Given: data containing a genre absent from _GENRE_MAP
+    data = _sample_data()
+    data["genre"] = ["Drama", "Nonexistent"]
+    maker = NfoMaker("/media/show")
+
+    # When: parsing
+    meta = maker.parse_from_neodb(data=data, mode="tvshow")
+
+    # Then: only the mapped genre survives
+    assert meta["genre"] == ["剧情"]
+
+
+def test_parse_from_neodb_maps_language_tag() -> None:
+    """Language codes should be resolved to their exact Chinese name."""
+    # Given: data with a known ISO 639-1 code ("ja")
+    maker = NfoMaker("/media/show")
+
+    # When: parsing
+    meta = maker.parse_from_neodb(data=_sample_data(), mode="tvshow")
+
+    # Then: "ja" is resolved to its exact mapped value
+    assert meta["tag"] == ["日语"]
+
+
+def test_parse_from_neodb_passes_through_unknown_language() -> None:
+    """An unrecognized language code should be kept as-is, not dropped."""
+    # Given: data with a code absent from the language map
+    data = _sample_data()
+    data["language"] = ["xx"]
+    maker = NfoMaker("/media/show")
+
+    # When: parsing
+    meta = maker.parse_from_neodb(data=data, mode="tvshow")
+
+    # Then: the raw code survives
+    assert meta["tag"] == ["xx"]
+
+
+def test_convert_multiword_genre() -> None:
+    """Multi-word genres must map correctly (regression for capitalize() bug)."""
+    # Given: NeoDB genres whose map keys contain multiple words / mixed case
+    data = _sample_data()
+    data["genre"] = ["Science Fiction", "TV Movie"]
+    maker = NfoMaker("/media/show")
+
+    # When: parsing
+    meta = maker.parse_from_neodb(data=data, mode="tvshow")
+
+    # Then: both resolve rather than being silently dropped
+    assert meta["genre"] == ["科幻", "电视电影"]
+
+
+def test_movie_mode_uses_filename_as_target() -> None:
+    """In movie mode the nfo file name derives from the media file name."""
+    # Given: a maker pointing at a concrete movie file
+    maker = NfoMaker("/media/movies/Miracle.mkv")
+
+    # When: parsing as a movie
+    meta = maker.parse_from_neodb(data=_sample_data(), mode="movie")
+
+    # Then: file_name is the stem, folder is its directory
+    assert meta["file_name"] == "Miracle"
+    assert meta["folder"].endswith("movies")
+
+
+def test_make_then_save_writes_nfo(tmp_path) -> None:
+    """make + save should produce a valid nfo file on disk."""
+    # Given: a parsed tvshow whose folder is a temp dir
+    maker = NfoMaker(str(tmp_path))
+    maker.parse_from_neodb(data=_sample_data(), mode="tvshow")
+
+    # When: building and saving the nfo
+    maker.make()
+    maker.save()
+
+    # Then: tvshow.nfo exists and contains the mapped genre and title
+    nfo = tmp_path / "tvshow.nfo"
+    assert nfo.exists()
+    content = nfo.read_text(encoding="utf-8")
+    assert "<genre>剧情</genre>" in content
+    assert "我们由奇迹构成" in content
+
+
+def test_make_without_metadata_raises() -> None:
+    """Calling make before parsing should fail loudly."""
+    # Given: a fresh maker with no metadata
+    maker = NfoMaker("/media/show")
+
+    # When / Then: make raises
+    with pytest.raises(ValueError, match="No metadata"):
+        maker.make()
+
+
+def test_save_without_make_raises() -> None:
+    """Calling save before make should fail loudly."""
+    # Given: a maker that parsed but never built the nfo
+    maker = NfoMaker("/media/show")
+    maker.parse_from_neodb(data=_sample_data(), mode="tvshow")
+
+    # When / Then: save raises rather than writing an empty file
+    with pytest.raises(ValueError, match="No nfo"):
+        maker.save()
+
+
+def test_season_mode_writes_seasonnumber(tmp_path) -> None:
+    """Season mode should emit a season.nfo carrying the season number."""
+    # Given: season data with an explicit season_number
+    data = _sample_data()
+    data["season_number"] = 2
+    maker = NfoMaker(str(tmp_path))
+    meta = maker.parse_from_neodb(data=data, mode="season")
+
+    # When: building and saving
+    maker.make()
+    maker.save()
+
+    # Then: season.nfo exists and carries <seasonnumber>2</seasonnumber>
+    assert meta["seasonnumber"] == "2"
+    content = (tmp_path / "season.nfo").read_text(encoding="utf-8")
+    assert "<seasonnumber>2</seasonnumber>" in content
+
+
+def test_season_mode_without_season_number(tmp_path) -> None:
+    """Season mode must not emit a seasonnumber element when the source lacks it."""
+    # Given: season data with no season_number key
+    maker = NfoMaker(str(tmp_path))
+    meta = maker.parse_from_neodb(data=_sample_data(), mode="season")
+
+    # When: building and saving
+    maker.make()
+    maker.save()
+
+    # Then: seasonnumber is None and the element is absent from the file
+    assert meta["seasonnumber"] is None
+    content = (tmp_path / "season.nfo").read_text(encoding="utf-8")
+    assert "seasonnumber" not in content

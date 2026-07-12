@@ -12,7 +12,7 @@ uv sync
 ## 用法
 ### 交互式
 ```cmd
-python jellyfull.py
+uv run jellyfull
 > 请输入媒体的类型:
 1 - 电影
 2 - 连续剧

@@ -155,6 +155,8 @@ class NfoMaker:
         ) as f:
             f.write(self.nfo)
 
+    _GENRE_LOOKUP: dict[str, str] = {k.lower(): v for k, v in _GENRE_MAP.items()}
+
     @classmethod
     def _convert_genre(cls, genre: str) -> str | None:
-        return cls._GENRE_MAP.get(genre.capitalize())
+        return cls._GENRE_LOOKUP.get(genre.strip().lower())
