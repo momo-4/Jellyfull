@@ -45,7 +45,25 @@ def main() -> None:
 
     print(f"Building Jellyfull {__version__} for {sys.platform}...")
     PyInstaller.__main__.run(args)
+
+    # macOS has no --version-file equivalent; write the version into the
+    # app bundle's Info.plist so Finder shows it (single source: __version__).
+    if sys.platform == "darwin":
+        _set_mac_bundle_version()
+
     print(f"Done -> {os.path.join(ROOT, 'dist')}")
+
+
+def _set_mac_bundle_version() -> None:
+    import plistlib
+
+    plist_path = os.path.join(ROOT, "dist", "jellyfull.app", "Contents", "Info.plist")
+    with open(plist_path, "rb") as f:
+        plist = plistlib.load(f)
+    plist["CFBundleShortVersionString"] = __version__
+    plist["CFBundleVersion"] = __version__
+    with open(plist_path, "wb") as f:
+        plistlib.dump(plist, f)
 
 
 if __name__ == "__main__":
