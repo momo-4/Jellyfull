@@ -1,8 +1,11 @@
+import os
+import time
+
 import requests
 
 
 class NeoDBRetriever:
-    def __init__(self):
+    def __init__(self, token: str | None = None):
         self._api = {
             "from_url": r"https://neodb.social/api/catalog/fetch",
             "tv": r"https://neodb.social/api/tv/",
@@ -10,11 +13,11 @@ class NeoDBRetriever:
         }
         self._support_mode = ["movie", "tv"]
         self._headers = {
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
-            ),
+            "User-Agent": "jellyfull/0.1 (+https://github.com/jellyfull)",
         }
+        token = token or os.environ.get("NEODB_TOKEN")
+        if token:
+            self._headers["Authorization"] = f"Bearer {token}"
 
     def retrieve_from_url(self, url: str) -> dict:
         """Retrieve data with URL
@@ -26,11 +29,21 @@ class NeoDBRetriever:
             dict, data of NeoDB's retrieval
         """
         params = {"url": url}
-        data = requests.get(self._api["from_url"], params=params, headers=self._headers)
-        if data.ok:
-            return data.json()
-        else:
-            raise ValueError(f"Failed to retrieve data from {url}")
+        for _ in range(5):
+            data = requests.get(
+                self._api["from_url"], params=params, headers=self._headers
+            )
+            if data.status_code == 429:  # rate limited, back off and retry
+                time.sleep(5)
+                continue
+            if not data.ok:
+                raise ValueError(f"Failed to retrieve data from {url}")
+            result = data.json()
+            if "uuid" in result:
+                return result
+            # NeoDB is fetching an uncataloged item; wait and retry
+            time.sleep(3)
+        raise ValueError(f"NeoDB did not return data for {url} in time, try again later")
 
     def retrieve_from_uuid(self, uuid: str, mode: str) -> dict:
         """Retrieve data with NeoDB UUID
