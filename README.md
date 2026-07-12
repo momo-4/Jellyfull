@@ -19,6 +19,8 @@ uv run jellyfull
 
 ## 用法
 
+![Jellyfull 图形界面](docs/screenshot.png)
+
 启动后在同一个窗口里完成整个流程：
 
 1. 选择媒体类型（电影 / 连续剧 / 电视单季）
