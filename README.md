@@ -19,7 +19,8 @@ uv run jellyfull
 
 ## 用法
 
-![Jellyfull 图形界面](docs/screenshot.png)
+<img src="docs/screenshot.png" alt="Jellyfull 图形界面" width="520">
+
 
 启动后在同一个窗口里完成整个流程：
 
