@@ -1,9 +1,10 @@
 import os
 import time
 import xml.etree.ElementTree as ET
+from typing import Any
 
 
-def _load_language_map():
+def _load_language_map() -> dict[str, str]:
     rows = (
         open(os.path.join(os.path.dirname(__file__), "iso639-1.tsv"), encoding="utf-8")
         .read()
@@ -46,10 +47,10 @@ class NfoMaker:
 
     def __init__(self, file: str):
         self._file = file
-        self.metadata = None
-        self.nfo = None
+        self.metadata: dict[str, Any] | None = None
+        self.nfo: str | None = None
 
-    def parse_from_neodb(self, data: dict, mode: str):
+    def parse_from_neodb(self, data: dict[str, Any], mode: str) -> dict[str, Any]:
         _VALID_MODES = {"movie", "tvshow", "season"}
         if mode not in _VALID_MODES:
             raise ValueError(f"Mode {mode} is not supported.")
@@ -102,7 +103,7 @@ class NfoMaker:
         self.metadata = meta_data
         return self.metadata
 
-    def make(self):
+    def make(self) -> str:
         if self.metadata is None:
             raise ValueError("No metadata found.")
         data = self.metadata
@@ -145,9 +146,10 @@ class NfoMaker:
         )
         return self.nfo
 
-    def save(self):
+    def save(self) -> None:
         if self.nfo is None:
             raise ValueError("No nfo found.")
+        assert self.metadata is not None  # guaranteed once nfo is built
         with open(
             os.path.join(self.metadata["folder"], self.metadata["file_name"] + ".nfo"),
             mode="w",

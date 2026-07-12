@@ -1,5 +1,6 @@
 import os
 import time
+from typing import Any
 
 import requests
 
@@ -19,7 +20,7 @@ class NeoDBRetriever:
         if token:
             self._headers["Authorization"] = f"Bearer {token}"
 
-    def retrieve_from_url(self, url: str) -> dict:
+    def retrieve_from_url(self, url: str) -> dict[str, Any]:
         """Retrieve data with URL
 
         Args:
@@ -38,7 +39,7 @@ class NeoDBRetriever:
                 continue
             if not data.ok:
                 raise ValueError(f"Failed to retrieve data from {url}")
-            result = data.json()
+            result: dict[str, Any] = data.json()
             if "uuid" in result:
                 return result
             # NeoDB is fetching an uncataloged item; wait and retry
@@ -47,7 +48,7 @@ class NeoDBRetriever:
             f"NeoDB did not return data for {url} in time, try again later"
         )
 
-    def retrieve_from_uuid(self, uuid: str, mode: str) -> dict:
+    def retrieve_from_uuid(self, uuid: str, mode: str) -> dict[str, Any]:
         """Retrieve data with NeoDB UUID
 
         Args:
@@ -62,5 +63,6 @@ class NeoDBRetriever:
         url = self._api[mode] + uuid
         data = requests.get(url, headers=self._headers)
         if data.ok:
-            return data.json()
+            result: dict[str, Any] = data.json()
+            return result
         raise ValueError(f"Failed to retrieve data from {url}")
