@@ -81,6 +81,7 @@ class NfoMaker:
             "premiered": year + "-01-01",
             "releasedate": year + "-01-01",
             "genre": self.localize_genres(data["genre"]),
+            "country": data.get("area", []),
             "tag": [
                 self._language_map.get(lang.strip().lower(), lang)
                 for lang in data.get("language", [])
@@ -120,6 +121,8 @@ class NfoMaker:
         ET.SubElement(root, "releasedate").text = data["releasedate"]
         for genre in data["genre"]:
             ET.SubElement(root, "genre").text = genre
+        for country in data["country"]:
+            ET.SubElement(root, "country").text = country
         for tag in data["tag"]:
             ET.SubElement(root, "tag").text = tag
         for director in data["director"]:

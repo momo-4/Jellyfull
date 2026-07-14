@@ -112,6 +112,41 @@ def test_movie_mode_uses_filename_as_target() -> None:
     assert meta["folder"].endswith("movies")
 
 
+def test_area_written_as_country(tmp_path) -> None:
+    """NeoDB `area` should be written as Jellyfin <country> elements."""
+    # Given: data carrying an area list
+    data = _sample_data()
+    data["area"] = ["日本", "美国"]
+    maker = NfoMaker(str(tmp_path))
+    maker.parse_from_neodb(data=data, mode="tvshow")
+
+    # When: building and saving
+    maker.make()
+    maker.save()
+
+    # Then: each area becomes a <country> element
+    content = (tmp_path / "tvshow.nfo").read_text(encoding="utf-8")
+    assert "<country>日本</country>" in content
+    assert "<country>美国</country>" in content
+
+
+def test_missing_area_is_safe(tmp_path) -> None:
+    """Data without an `area` key must not crash NFO generation."""
+    # Given: sample data with no area key
+    data = _sample_data()
+    data.pop("area", None)
+    maker = NfoMaker(str(tmp_path))
+
+    # When: parsing and building
+    maker.parse_from_neodb(data=data, mode="tvshow")
+    maker.make()
+    maker.save()
+
+    # Then: no country element, no crash
+    content = (tmp_path / "tvshow.nfo").read_text(encoding="utf-8")
+    assert "<country>" not in content
+
+
 def test_make_then_save_writes_nfo(tmp_path) -> None:
     """make + save should produce a valid nfo file on disk."""
     # Given: a parsed tvshow whose folder is a temp dir

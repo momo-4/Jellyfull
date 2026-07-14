@@ -3,6 +3,12 @@
 Jellyfull 是一个用于Jellyfin的媒体元数据刮削工具，它可以从豆瓣、TMDB、TVDB、IMDB、Bangumi 等网站获取电影、电视剧、动漫等媒体的元数据信息，并生成 Jellyfin 可识别的 NFO 文件。
 Jellyfull 目前只适用于简体中文环境，未来可能会支持更多语言。
 
+## 使用之前
+
+Jellyfull 生成的是 NFO 文件，**Jellyfin 默认不会读取它**。必须先在 Jellyfin 中为对应媒体库启用 NFO 元数据管理，否则本工具生成的所有元数据都不会生效。
+
+在 Jellyfin 中：**控制台 → 媒体库 → 选中你的库 → 管理媒体库 → 元数据读取器（Metadata readers）→ 勾选 `Nfo` 并将其排在第一位**。
+
 ## 快速开始
 
 ### 普通用户
