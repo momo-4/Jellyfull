@@ -3,9 +3,9 @@
 import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-from typing import Any
 
 from jellyfull import __version__, core
+from jellyfull.models import NeoDBItem
 
 
 class App:
@@ -17,7 +17,7 @@ class App:
         self.mode = tk.StringVar(value="movie")
         self.url = tk.StringVar()
         self.path = tk.StringVar()
-        self._data: dict[str, Any] | None = None
+        self._data: NeoDBItem | None = None
 
         self._build()
 
@@ -101,7 +101,7 @@ class App:
         else:
             self.root.after(0, self._fetch_done, data)
 
-    def _fetch_done(self, data: dict[str, Any]) -> None:
+    def _fetch_done(self, data: NeoDBItem) -> None:
         self._data = data
         self.fetch_btn.config(state="normal")
         self.make_btn.config(state="normal")
@@ -113,17 +113,17 @@ class App:
         self.status.set("获取失败")
         messagebox.showerror("Jellyfull", f"获取失败：{exc}")
 
-    def _show_preview(self, data: dict[str, Any]) -> None:
+    def _show_preview(self, data: NeoDBItem) -> None:
         lines = [
-            f"标题：{data.get('title', '')}",
-            f"原名：{data.get('orig_title', '')}",
-            f"年份：{data.get('year', '')}",
-            f"评分：{data.get('rating', '')}",
-            f"类型：{'、'.join(core.localize_genres(data.get('genre', [])))}",
-            f"导演：{'、'.join(data.get('director', []))}",
-            f"演员：{'、'.join(data.get('actor', []))}",
+            f"标题：{data.title}",
+            f"原名：{data.orig_title}",
+            f"年份：{data.year or ''}",
+            f"评分：{data.rating or ''}",
+            f"类型：{'、'.join(core.localize_genres(data.genre))}",
+            f"导演：{'、'.join(data.director)}",
+            f"演员：{'、'.join(data.actor)}",
             "",
-            f"简介：{data.get('description', '')}",
+            f"简介：{data.description}",
         ]
         self.preview.config(state="normal")
         self.preview.delete("1.0", "end")

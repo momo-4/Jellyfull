@@ -53,7 +53,7 @@ from jellyfull import retriever, maker
 
 r = retriever.NeoDBRetriever()
 r1 = r.retrieve_from_url('https://movie.douban.com/subject/30291583/')
-r2 = r.retrieve_from_uuid(mode='tv', uuid=r1['uuid'])
+r2 = r.retrieve_from_uuid(mode='tv', uuid=r1.uuid)  # r2 是一个 NeoDBItem
 
 m = maker.NfoMaker(r'D:/我们由奇迹构成/')
 m.parse_from_neodb(data=r2, mode='tvshow')

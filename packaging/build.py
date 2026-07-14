@@ -24,19 +24,29 @@ IS_WINDOWS = sys.platform == "win32"
 
 def main() -> None:
     # --add-data separator is os.pathsep: ";" on Windows, ":" on Linux/macOS.
-    data = os.path.join(ROOT, "src", "jellyfull", "iso639-1.tsv") + os.pathsep + "jellyfull"
+    data = (
+        os.path.join(ROOT, "src", "jellyfull", "iso639-1.tsv")
+        + os.pathsep
+        + "jellyfull"
+    )
 
     args = [
         os.path.join(HERE, "main.py"),
         "--noconfirm",
         "--onefile",
         "--windowed",
-        "--name", "jellyfull",
-        "--paths", os.path.join(ROOT, "src"),
-        "--add-data", data,
-        "--distpath", os.path.join(ROOT, "dist"),
-        "--workpath", os.path.join(ROOT, "build"),
-        "--specpath", ROOT,
+        "--name",
+        "jellyfull",
+        "--paths",
+        os.path.join(ROOT, "src"),
+        "--add-data",
+        data,
+        "--distpath",
+        os.path.join(ROOT, "dist"),
+        "--workpath",
+        os.path.join(ROOT, "build"),
+        "--specpath",
+        ROOT,
     ]
 
     # The version resource is a Windows-only concept.

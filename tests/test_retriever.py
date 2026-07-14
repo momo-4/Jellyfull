@@ -66,8 +66,8 @@ def test_retrieve_from_url_returns_payload_with_uuid(monkeypatch) -> None:
     # When: retrieving from a url
     result = r.retrieve_from_url("https://example.com/x")
 
-    # Then: the payload comes back
-    assert result["uuid"] == "abc"
+    # Then: the parsed item comes back
+    assert result.uuid == "abc"
 
 
 def test_retrieve_from_url_retries_while_pending(monkeypatch) -> None:
@@ -85,7 +85,7 @@ def test_retrieve_from_url_retries_while_pending(monkeypatch) -> None:
     result = r.retrieve_from_url("https://example.com/x")
 
     # Then: it waited out the pending responses and returned the ready one
-    assert result["uuid"] == "done"
+    assert result.uuid == "done"
 
 
 def test_retrieve_from_url_retries_on_429(monkeypatch) -> None:
@@ -102,7 +102,7 @@ def test_retrieve_from_url_retries_on_429(monkeypatch) -> None:
     result = r.retrieve_from_url("https://example.com/x")
 
     # Then: the retry succeeds
-    assert result["uuid"] == "ok"
+    assert result.uuid == "ok"
 
 
 def test_retrieve_from_url_raises_after_pending_exhausted(monkeypatch) -> None:

@@ -1,9 +1,11 @@
 import pytest
 
 from jellyfull.maker import NfoMaker
+from jellyfull.models import NeoDBItem
 
 
 def _sample_data() -> dict:
+    """A raw NeoDB-style API response for a TV item."""
     return {
         "year": 2019,
         "description": "一部剧情片",
@@ -23,6 +25,13 @@ def _sample_data() -> dict:
     }
 
 
+def _sample_item(**overrides) -> NeoDBItem:
+    """Build a NeoDBItem from the sample response, applying dict overrides."""
+    data = _sample_data()
+    data.update(overrides)
+    return NeoDBItem.from_api(data)
+
+
 def test_parse_from_neodb_rejects_unknown_mode() -> None:
     """parse_from_neodb should reject modes outside the valid set."""
     # Given: a maker and an invalid mode
@@ -30,7 +39,18 @@ def test_parse_from_neodb_rejects_unknown_mode() -> None:
 
     # When / Then: parsing with a bogus mode raises
     with pytest.raises(ValueError, match="not supported"):
-        maker.parse_from_neodb(data=_sample_data(), mode="album")
+        maker.parse_from_neodb(data=_sample_item(), mode="album")
+
+
+def test_parse_from_neodb_rejects_missing_title() -> None:
+    """A NeoDB item with no title should fail with a clear message, not KeyError."""
+    # Given: an item whose title is absent
+    maker = NfoMaker("/media/show")
+    item = _sample_item(title="")
+
+    # When / Then: parsing raises a human-readable error
+    with pytest.raises(ValueError, match="缺少标题"):
+        maker.parse_from_neodb(data=item, mode="tvshow")
 
 
 def test_parse_from_neodb_maps_genre_to_chinese() -> None:
@@ -39,7 +59,7 @@ def test_parse_from_neodb_maps_genre_to_chinese() -> None:
     maker = NfoMaker("/media/show")
 
     # When: parsing as a tvshow
-    meta = maker.parse_from_neodb(data=_sample_data(), mode="tvshow")
+    meta = maker.parse_from_neodb(data=_sample_item(), mode="tvshow")
 
     # Then: genres are the mapped Chinese values
     assert meta["genre"] == ["剧情", "喜剧"]
@@ -48,12 +68,11 @@ def test_parse_from_neodb_maps_genre_to_chinese() -> None:
 def test_parse_from_neodb_drops_unmapped_genre() -> None:
     """Genres with no mapping should be dropped, not passed through raw."""
     # Given: data containing a genre absent from _GENRE_MAP
-    data = _sample_data()
-    data["genre"] = ["Drama", "Nonexistent"]
     maker = NfoMaker("/media/show")
+    item = _sample_item(genre=["Drama", "Nonexistent"])
 
     # When: parsing
-    meta = maker.parse_from_neodb(data=data, mode="tvshow")
+    meta = maker.parse_from_neodb(data=item, mode="tvshow")
 
     # Then: only the mapped genre survives
     assert meta["genre"] == ["剧情"]
@@ -65,7 +84,7 @@ def test_parse_from_neodb_maps_language_tag() -> None:
     maker = NfoMaker("/media/show")
 
     # When: parsing
-    meta = maker.parse_from_neodb(data=_sample_data(), mode="tvshow")
+    meta = maker.parse_from_neodb(data=_sample_item(), mode="tvshow")
 
     # Then: "ja" is resolved to its exact mapped value
     assert meta["tag"] == ["日语"]
@@ -74,12 +93,11 @@ def test_parse_from_neodb_maps_language_tag() -> None:
 def test_parse_from_neodb_passes_through_unknown_language() -> None:
     """An unrecognized language code should be kept as-is, not dropped."""
     # Given: data with a code absent from the language map
-    data = _sample_data()
-    data["language"] = ["xx"]
     maker = NfoMaker("/media/show")
+    item = _sample_item(language=["xx"])
 
     # When: parsing
-    meta = maker.parse_from_neodb(data=data, mode="tvshow")
+    meta = maker.parse_from_neodb(data=item, mode="tvshow")
 
     # Then: the raw code survives
     assert meta["tag"] == ["xx"]
@@ -88,37 +106,22 @@ def test_parse_from_neodb_passes_through_unknown_language() -> None:
 def test_convert_multiword_genre() -> None:
     """Multi-word genres must map correctly (regression for capitalize() bug)."""
     # Given: NeoDB genres whose map keys contain multiple words / mixed case
-    data = _sample_data()
-    data["genre"] = ["Science Fiction", "TV Movie"]
     maker = NfoMaker("/media/show")
+    item = _sample_item(genre=["Science Fiction", "TV Movie"])
 
     # When: parsing
-    meta = maker.parse_from_neodb(data=data, mode="tvshow")
+    meta = maker.parse_from_neodb(data=item, mode="tvshow")
 
     # Then: both resolve rather than being silently dropped
     assert meta["genre"] == ["科幻", "电视电影"]
 
 
-def test_movie_mode_uses_filename_as_target() -> None:
-    """In movie mode the nfo file name derives from the media file name."""
-    # Given: a maker pointing at a concrete movie file
-    maker = NfoMaker("/media/movies/Miracle.mkv")
-
-    # When: parsing as a movie
-    meta = maker.parse_from_neodb(data=_sample_data(), mode="movie")
-
-    # Then: file_name is the stem, folder is its directory
-    assert meta["file_name"] == "Miracle"
-    assert meta["folder"].endswith("movies")
-
-
 def test_area_written_as_country(tmp_path) -> None:
     """NeoDB `area` should be written as Jellyfin <country> elements."""
     # Given: data carrying an area list
-    data = _sample_data()
-    data["area"] = ["日本", "美国"]
     maker = NfoMaker(str(tmp_path))
-    maker.parse_from_neodb(data=data, mode="tvshow")
+    item = _sample_item(area=["日本", "美国"])
+    maker.parse_from_neodb(data=item, mode="tvshow")
 
     # When: building and saving
     maker.make()
@@ -130,28 +133,42 @@ def test_area_written_as_country(tmp_path) -> None:
     assert "<country>美国</country>" in content
 
 
-def test_missing_area_is_safe(tmp_path) -> None:
-    """Data without an `area` key must not crash NFO generation."""
-    # Given: sample data with no area key
-    data = _sample_data()
-    data.pop("area", None)
+def test_missing_optional_fields_are_safe(tmp_path) -> None:
+    """Missing director/playwright/area/rating/year must not crash generation."""
+    # Given: a sparse item with only a title
     maker = NfoMaker(str(tmp_path))
+    item = NeoDBItem(title="孤条目")
 
     # When: parsing and building
-    maker.parse_from_neodb(data=data, mode="tvshow")
+    maker.parse_from_neodb(data=item, mode="tvshow")
     maker.make()
     maker.save()
 
-    # Then: no country element, no crash
+    # Then: the nfo is produced with the title and no crash
     content = (tmp_path / "tvshow.nfo").read_text(encoding="utf-8")
+    assert "<title>孤条目</title>" in content
     assert "<country>" not in content
+    assert "<rating>" not in content
+
+
+def test_movie_mode_uses_filename_as_target() -> None:
+    """In movie mode the nfo file name derives from the media file name."""
+    # Given: a maker pointing at a concrete movie file
+    maker = NfoMaker("/media/movies/Miracle.mkv")
+
+    # When: parsing as a movie
+    meta = maker.parse_from_neodb(data=_sample_item(), mode="movie")
+
+    # Then: file_name is the stem, folder is its directory
+    assert meta["file_name"] == "Miracle"
+    assert meta["folder"].endswith("movies")
 
 
 def test_make_then_save_writes_nfo(tmp_path) -> None:
     """make + save should produce a valid nfo file on disk."""
     # Given: a parsed tvshow whose folder is a temp dir
     maker = NfoMaker(str(tmp_path))
-    maker.parse_from_neodb(data=_sample_data(), mode="tvshow")
+    maker.parse_from_neodb(data=_sample_item(), mode="tvshow")
 
     # When: building and saving the nfo
     maker.make()
@@ -179,7 +196,7 @@ def test_save_without_make_raises() -> None:
     """Calling save before make should fail loudly."""
     # Given: a maker that parsed but never built the nfo
     maker = NfoMaker("/media/show")
-    maker.parse_from_neodb(data=_sample_data(), mode="tvshow")
+    maker.parse_from_neodb(data=_sample_item(), mode="tvshow")
 
     # When / Then: save raises rather than writing an empty file
     with pytest.raises(ValueError, match="No nfo"):
@@ -189,10 +206,9 @@ def test_save_without_make_raises() -> None:
 def test_season_mode_writes_seasonnumber(tmp_path) -> None:
     """Season mode should emit a season.nfo carrying the season number."""
     # Given: season data with an explicit season_number
-    data = _sample_data()
-    data["season_number"] = 2
     maker = NfoMaker(str(tmp_path))
-    meta = maker.parse_from_neodb(data=data, mode="season")
+    item = _sample_item(season_number=2)
+    meta = maker.parse_from_neodb(data=item, mode="season")
 
     # When: building and saving
     maker.make()
@@ -206,9 +222,9 @@ def test_season_mode_writes_seasonnumber(tmp_path) -> None:
 
 def test_season_mode_without_season_number(tmp_path) -> None:
     """Season mode must not emit a seasonnumber element when the source lacks it."""
-    # Given: season data with no season_number key
+    # Given: season data with no season_number
     maker = NfoMaker(str(tmp_path))
-    meta = maker.parse_from_neodb(data=_sample_data(), mode="season")
+    meta = maker.parse_from_neodb(data=_sample_item(), mode="season")
 
     # When: building and saving
     maker.make()

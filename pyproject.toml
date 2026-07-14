@@ -33,6 +33,9 @@ dev = [
 	"pyinstaller>=6.21.0",
 ]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]  # don't collect the local/ scratch dir
+
 [tool.ruff]
 src = ["src", "tests"]
 

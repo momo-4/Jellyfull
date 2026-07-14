@@ -3,6 +3,8 @@ import time
 import xml.etree.ElementTree as ET
 from typing import Any
 
+from jellyfull.models import NeoDBItem
+
 
 def _load_language_map() -> dict[str, str]:
     rows = (
@@ -50,10 +52,12 @@ class NfoMaker:
         self.metadata: dict[str, Any] | None = None
         self.nfo: str | None = None
 
-    def parse_from_neodb(self, data: dict[str, Any], mode: str) -> dict[str, Any]:
+    def parse_from_neodb(self, data: NeoDBItem, mode: str) -> dict[str, Any]:
         _VALID_MODES = {"movie", "tvshow", "season"}
         if mode not in _VALID_MODES:
             raise ValueError(f"Mode {mode} is not supported.")
+        if not data.title:
+            raise ValueError("NeoDB 返回的数据缺少标题，可能是不支持的条目类型")
 
         file = self._file
         if mode == "movie":
@@ -63,31 +67,32 @@ class NfoMaker:
             folder = os.path.abspath(file)
             file_name = mode
 
-        year = str(data["year"])
+        year = str(data.year) if data.year is not None else ""
+        premiered = f"{year}-01-01" if year else ""
         meta_data = {
             "mode": mode,
             "folder": folder,
             "file_name": file_name,
-            "plot": data["description"],
+            "plot": data.description,
             "lockdata": "true",
             "dateadded": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
-            "title": data["title"],
-            "originaltitle": data["orig_title"],
-            "sorttitle": " / ".join(i["text"] for i in data["localized_title"]),
-            "director": data["director"],
-            "writer": data["playwright"],
-            "rating": data["rating"],
+            "title": data.title,
+            "originaltitle": data.orig_title,
+            "sorttitle": " / ".join(data.localized_title),
+            "director": data.director,
+            "writer": data.playwright,
+            "rating": data.rating,
             "year": year,
-            "premiered": year + "-01-01",
-            "releasedate": year + "-01-01",
-            "genre": self.localize_genres(data["genre"]),
-            "country": data.get("area", []),
+            "premiered": premiered,
+            "releasedate": premiered,
+            "genre": self.localize_genres(data.genre),
+            "country": data.area,
             "tag": [
                 self._language_map.get(lang.strip().lower(), lang)
-                for lang in data.get("language", [])
+                for lang in data.language
             ],
-            "actors": data["actor"],
-            "imdbid": data.get("imdb"),
+            "actors": data.actor,
+            "imdbid": data.imdb,
         }
 
         if mode == "tvshow":
@@ -95,7 +100,7 @@ class NfoMaker:
             meta_data["episode"] = "-1"
         elif mode == "season":
             meta_data["seasonnumber"] = (
-                str(data["season_number"]) if "season_number" in data else None
+                str(data.season_number) if data.season_number is not None else None
             )
             meta_data["episode"] = "-1"
 
@@ -113,12 +118,14 @@ class NfoMaker:
         ET.SubElement(root, "dateadded").text = data["dateadded"]
         ET.SubElement(root, "title").text = data["title"]
         ET.SubElement(root, "originaltitle").text = data["originaltitle"]
-        ET.SubElement(root, "year").text = data["year"]
+        if data["year"]:
+            ET.SubElement(root, "year").text = data["year"]
         ET.SubElement(root, "sorttitle").text = data["sorttitle"]
         if data["imdbid"] is not None:
             ET.SubElement(root, "imdbid").text = data["imdbid"]
-        ET.SubElement(root, "premiered").text = data["premiered"]
-        ET.SubElement(root, "releasedate").text = data["releasedate"]
+        if data["premiered"]:
+            ET.SubElement(root, "premiered").text = data["premiered"]
+            ET.SubElement(root, "releasedate").text = data["releasedate"]
         for genre in data["genre"]:
             ET.SubElement(root, "genre").text = genre
         for country in data["country"]:
@@ -130,7 +137,8 @@ class NfoMaker:
         for writer in data["writer"]:
             ET.SubElement(root, "writer").text = writer
             ET.SubElement(root, "credits").text = writer
-        ET.SubElement(root, "rating").text = str(data["rating"])
+        if data["rating"] is not None:
+            ET.SubElement(root, "rating").text = str(data["rating"])
         for actor in data["actors"]:
             actor_el = ET.SubElement(root, "actor")
             ET.SubElement(actor_el, "name").text = actor
