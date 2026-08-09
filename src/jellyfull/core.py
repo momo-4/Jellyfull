@@ -25,10 +25,16 @@ def fetch_metadata(url: str, token: str | None = None) -> NeoDBItem:
     return r.retrieve_from_uuid(mode=stub.category, uuid=stub.uuid)
 
 
-def make_nfo(data: NeoDBItem, mode: str, path: str) -> dict[str, Any]:
+def make_nfo(
+    data: NeoDBItem,
+    mode: str,
+    path: str,
+    *,
+    movie_nfo_conflict: maker.MovieNfoConflictStrategy = "error",
+) -> dict[str, Any]:
     """Build and save the NFO for `data` at `path`; return the metadata used."""
     m = maker.NfoMaker(path)
     metadata = m.parse_from_neodb(data=data, mode=mode)
     m.make()
-    m.save()
+    m.save(movie_nfo_conflict=movie_nfo_conflict)
     return metadata

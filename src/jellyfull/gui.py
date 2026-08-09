@@ -4,7 +4,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from jellyfull import __version__, core
+from jellyfull import __version__, core, maker
 from jellyfull.models import NeoDBItem
 
 
@@ -139,13 +139,47 @@ class App:
             messagebox.showwarning("Jellyfull", "请先选择文件或文件夹")
             return
         try:
-            core.make_nfo(data=self._data, mode=self.mode.get(), path=path)
+            saved = self._make_with_movie_nfo_resolution(path)
         except Exception as exc:
             self.status.set("生成失败")
             messagebox.showerror("Jellyfull", f"生成失败：{exc}")
-        else:
-            self.status.set("成功创建 NFO 文件")
-            messagebox.showinfo("Jellyfull", "成功创建 NFO 文件")
+            return
+
+        if not saved:
+            self.status.set("已取消")
+            return
+
+        self.status.set("成功创建 NFO 文件")
+        messagebox.showinfo("Jellyfull", "成功创建 NFO 文件")
+
+    def _make_with_movie_nfo_resolution(self, path: str) -> bool:
+        assert self._data is not None
+        mode = self.mode.get()
+        try:
+            core.make_nfo(data=self._data, mode=mode, path=path)
+            return True
+        except maker.MovieNfoConflictError as exc:
+            choice = messagebox.askyesnocancel(
+                "检测到 movie.nfo",
+                "当前目录已经存在 movie.nfo。\n\n"
+                "Jellyfin 在独立电影文件夹中会优先读取它，创建同名 NFO 可能不会生效。\n\n"
+                f"是：更新现有 {exc.movie_nfo_path}\n"
+                f"否：创建 {exc.file_nfo_path}\n"
+                "取消：不写入任何文件",
+            )
+            if choice is None:
+                return False
+
+            strategy: maker.MovieNfoConflictStrategy = (
+                "use_movie_nfo" if choice else "use_file_nfo"
+            )
+            core.make_nfo(
+                data=self._data,
+                mode=mode,
+                path=path,
+                movie_nfo_conflict=strategy,
+            )
+            return True
 
 
 def main() -> None:

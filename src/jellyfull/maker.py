@@ -1,9 +1,22 @@
 import os
 import time
 import xml.etree.ElementTree as ET
-from typing import Any
+from typing import Any, Literal
 
 from jellyfull.models import NeoDBItem
+
+MovieNfoConflictStrategy = Literal["error", "use_movie_nfo", "use_file_nfo"]
+
+
+class MovieNfoConflictError(FileExistsError):
+    """Raised when a folder-level movie.nfo can shadow a new file-level NFO."""
+
+    def __init__(self, movie_nfo_path: str, file_nfo_path: str):
+        self.movie_nfo_path = movie_nfo_path
+        self.file_nfo_path = file_nfo_path
+        super().__init__(
+            f"Existing {movie_nfo_path} may take precedence over {file_nfo_path}"
+        )
 
 
 def _load_language_map() -> dict[str, str]:
@@ -155,12 +168,35 @@ class NfoMaker:
         )
         return self.nfo
 
-    def save(self) -> None:
+    def save(
+        self, *, movie_nfo_conflict: MovieNfoConflictStrategy = "error"
+    ) -> None:
         if self.nfo is None:
             raise ValueError("No nfo found.")
         assert self.metadata is not None  # guaranteed once nfo is built
+        if movie_nfo_conflict not in {"error", "use_movie_nfo", "use_file_nfo"}:
+            raise ValueError(
+                f"Unknown movie NFO conflict strategy: {movie_nfo_conflict}"
+            )
+
+        file_nfo_path = os.path.join(
+            self.metadata["folder"], self.metadata["file_name"] + ".nfo"
+        )
+        save_path = file_nfo_path
+
+        if self.metadata["mode"] == "movie":
+            movie_nfo_path = os.path.join(self.metadata["folder"], "movie.nfo")
+            paths_differ = os.path.normcase(os.path.abspath(movie_nfo_path)) != (
+                os.path.normcase(os.path.abspath(file_nfo_path))
+            )
+            if paths_differ and os.path.isfile(movie_nfo_path):
+                if movie_nfo_conflict == "error":
+                    raise MovieNfoConflictError(movie_nfo_path, file_nfo_path)
+                if movie_nfo_conflict == "use_movie_nfo":
+                    save_path = movie_nfo_path
+
         with open(
-            os.path.join(self.metadata["folder"], self.metadata["file_name"] + ".nfo"),
+            save_path,
             mode="w",
             encoding="utf-8",
         ) as f:

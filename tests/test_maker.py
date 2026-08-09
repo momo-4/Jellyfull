@@ -1,6 +1,6 @@
 import pytest
 
-from jellyfull.maker import NfoMaker
+from jellyfull.maker import MovieNfoConflictError, NfoMaker
 from jellyfull.models import NeoDBItem
 
 
@@ -180,6 +180,64 @@ def test_make_then_save_writes_nfo(tmp_path) -> None:
     content = nfo.read_text(encoding="utf-8")
     assert "<genre>剧情</genre>" in content
     assert "我们由奇迹构成" in content
+
+
+def test_new_movie_writes_file_named_nfo(tmp_path) -> None:
+    """A new movie should use the selected video's basename in every layout."""
+    movie = tmp_path / "Miracle.mkv"
+    maker = NfoMaker(str(movie))
+    maker.parse_from_neodb(data=_sample_item(), mode="movie")
+    maker.make()
+
+    maker.save()
+
+    assert (tmp_path / "Miracle.nfo").exists()
+    assert not (tmp_path / "movie.nfo").exists()
+
+
+def test_existing_movie_nfo_raises_conflict_without_writing(tmp_path) -> None:
+    """An existing movie.nfo must not be silently shadowed or overwritten."""
+    movie_nfo = tmp_path / "movie.nfo"
+    movie_nfo.write_text("existing", encoding="utf-8")
+    maker = NfoMaker(str(tmp_path / "Miracle.mkv"))
+    maker.parse_from_neodb(data=_sample_item(), mode="movie")
+    maker.make()
+
+    with pytest.raises(MovieNfoConflictError) as error:
+        maker.save()
+
+    assert error.value.movie_nfo_path == str(movie_nfo)
+    assert error.value.file_nfo_path == str(tmp_path / "Miracle.nfo")
+    assert movie_nfo.read_text(encoding="utf-8") == "existing"
+    assert not (tmp_path / "Miracle.nfo").exists()
+
+
+def test_movie_nfo_conflict_can_update_existing_file(tmp_path) -> None:
+    movie_nfo = tmp_path / "movie.nfo"
+    movie_nfo.write_text("existing", encoding="utf-8")
+    maker = NfoMaker(str(tmp_path / "Miracle.mkv"))
+    maker.parse_from_neodb(data=_sample_item(), mode="movie")
+    maker.make()
+
+    maker.save(movie_nfo_conflict="use_movie_nfo")
+
+    assert "我们由奇迹构成" in movie_nfo.read_text(encoding="utf-8")
+    assert not (tmp_path / "Miracle.nfo").exists()
+
+
+def test_movie_nfo_conflict_can_create_file_named_nfo(tmp_path) -> None:
+    movie_nfo = tmp_path / "movie.nfo"
+    movie_nfo.write_text("existing", encoding="utf-8")
+    maker = NfoMaker(str(tmp_path / "Miracle.mkv"))
+    maker.parse_from_neodb(data=_sample_item(), mode="movie")
+    maker.make()
+
+    maker.save(movie_nfo_conflict="use_file_nfo")
+
+    assert movie_nfo.read_text(encoding="utf-8") == "existing"
+    assert "我们由奇迹构成" in (tmp_path / "Miracle.nfo").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_make_without_metadata_raises() -> None:
