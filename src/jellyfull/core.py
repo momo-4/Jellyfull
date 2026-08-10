@@ -18,9 +18,13 @@ def localize_genres(genres: list[str]) -> list[str]:
     return maker.NfoMaker.localize_genres(genres)
 
 
-def fetch_metadata(url: str, token: str | None = None) -> NeoDBItem:
+def fetch_metadata(
+    url: str,
+    token: str | None = None,
+    language: str = retriever.DEFAULT_METADATA_LANGUAGE,
+) -> NeoDBItem:
     """Resolve a public URL to a NeoDB item via fetch-then-detail."""
-    r = retriever.NeoDBRetriever(token=token)
+    r = retriever.NeoDBRetriever(token=token, language=language)
     stub = r.retrieve_from_url(url)
     return r.retrieve_from_uuid(mode=stub.category, uuid=stub.uuid)
 

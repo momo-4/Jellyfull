@@ -55,6 +55,27 @@ def test_no_token_omits_auth_header(monkeypatch) -> None:
     # Then: no auth header, and the UA is not a fake browser
     assert "Authorization" not in r._headers
     assert "jellyfull" in r._headers["User-Agent"]
+    assert r._headers["Accept-Language"] == "zh-CN"
+
+
+def test_configured_language_is_sent_to_both_endpoints(monkeypatch) -> None:
+    """The fetch and detail calls must share the chosen language preference."""
+    calls = _patch_get(
+        monkeypatch,
+        [
+            _FakeResponse(200, {"uuid": "abc", "category": "movie"}),
+            _FakeResponse(200, {"title": "x"}),
+        ],
+    )
+    r = NeoDBRetriever(language="ja-JP")
+
+    stub = r.retrieve_from_url("https://example.com/x")
+    r.retrieve_from_uuid(uuid=stub.uuid, mode=stub.category)
+
+    assert [call["headers"]["Accept-Language"] for call in calls] == [
+        "ja-JP",
+        "ja-JP",
+    ]
 
 
 def test_retrieve_from_url_returns_payload_with_uuid(monkeypatch) -> None:

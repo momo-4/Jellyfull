@@ -7,6 +7,14 @@ from tkinter import filedialog, messagebox, ttk
 from jellyfull import __version__, core, maker
 from jellyfull.models import NeoDBItem
 
+METADATA_LANGUAGES: dict[str, str] = {
+    "简体中文": "zh-CN",
+    "繁體中文": "zh-TW",
+    "English": "en-US",
+    "日本語": "ja-JP",
+    "한국어": "ko-KR",
+}
+
 
 class App:
     def __init__(self, root: tk.Tk) -> None:
@@ -15,6 +23,7 @@ class App:
         root.minsize(560, 480)
 
         self.mode = tk.StringVar(value="movie")
+        self.language = tk.StringVar(value="简体中文")
         self.url = tk.StringVar()
         self.path = tk.StringVar()
         self._data: NeoDBItem | None = None
@@ -37,41 +46,54 @@ class App:
                 side="left", padx=(0, 12)
             )
 
+        # Metadata language
+        ttk.Label(frm, text="元数据语言").grid(
+            row=1, column=0, sticky="w", padx=10, pady=6
+        )
+        self.language_box = ttk.Combobox(
+            frm,
+            textvariable=self.language,
+            values=list(METADATA_LANGUAGES),
+            state="readonly",
+        )
+        self.language_box.grid(row=1, column=1, sticky="w", padx=10, pady=6)
+        self.language_box.bind("<<ComboboxSelected>>", self._on_language_changed)
+
         # URL
-        ttk.Label(frm, text="网址").grid(row=1, column=0, sticky="w", padx=10, pady=6)
+        ttk.Label(frm, text="网址").grid(row=2, column=0, sticky="w", padx=10, pady=6)
         ttk.Entry(frm, textvariable=self.url).grid(
-            row=1, column=1, columnspan=2, sticky="ew", padx=10, pady=6
+            row=2, column=1, columnspan=2, sticky="ew", padx=10, pady=6
         )
 
         # Fetch button
         self.fetch_btn = ttk.Button(frm, text="获取并预览", command=self._fetch)
-        self.fetch_btn.grid(row=2, column=1, sticky="w", padx=10, pady=6)
+        self.fetch_btn.grid(row=3, column=1, sticky="w", padx=10, pady=6)
 
         # Preview area
-        ttk.Label(frm, text="预览").grid(row=3, column=0, sticky="nw", padx=10, pady=6)
+        ttk.Label(frm, text="预览").grid(row=4, column=0, sticky="nw", padx=10, pady=6)
         self.preview = tk.Text(frm, height=10, wrap="word", state="disabled")
-        self.preview.grid(row=3, column=1, columnspan=2, sticky="nsew", padx=10, pady=6)
-        frm.rowconfigure(3, weight=1)
+        self.preview.grid(row=4, column=1, columnspan=2, sticky="nsew", padx=10, pady=6)
+        frm.rowconfigure(4, weight=1)
 
         # Path picker
-        ttk.Label(frm, text="路径").grid(row=4, column=0, sticky="w", padx=10, pady=6)
+        ttk.Label(frm, text="路径").grid(row=5, column=0, sticky="w", padx=10, pady=6)
         ttk.Entry(frm, textvariable=self.path, state="readonly").grid(
-            row=4, column=1, sticky="ew", padx=10, pady=6
+            row=5, column=1, sticky="ew", padx=10, pady=6
         )
         ttk.Button(frm, text="选择…", command=self._pick_path).grid(
-            row=4, column=2, sticky="e", padx=10, pady=6
+            row=5, column=2, sticky="e", padx=10, pady=6
         )
 
         # Generate button
         self.make_btn = ttk.Button(
             frm, text="生成 NFO", command=self._make, state="disabled"
         )
-        self.make_btn.grid(row=5, column=1, sticky="w", padx=10, pady=6)
+        self.make_btn.grid(row=6, column=1, sticky="w", padx=10, pady=6)
 
         # Status line
         self.status = tk.StringVar(value="就绪")
         ttk.Label(frm, textvariable=self.status, foreground="gray").grid(
-            row=6, column=0, columnspan=3, sticky="w", padx=10, pady=6
+            row=7, column=0, columnspan=3, sticky="w", padx=10, pady=6
         )
 
     # ==== actions ====
@@ -89,13 +111,17 @@ class App:
         if not url:
             messagebox.showwarning("Jellyfull", "请先输入网址")
             return
+        language = METADATA_LANGUAGES[self.language.get()]
         self.fetch_btn.config(state="disabled")
+        self.language_box.config(state="disabled")
         self.status.set("获取中…（未收录条目可能需要等待几秒）")
-        threading.Thread(target=self._fetch_worker, args=(url,), daemon=True).start()
+        threading.Thread(
+            target=self._fetch_worker, args=(url, language), daemon=True
+        ).start()
 
-    def _fetch_worker(self, url: str) -> None:
+    def _fetch_worker(self, url: str, language: str) -> None:
         try:
-            data = core.fetch_metadata(url)
+            data = core.fetch_metadata(url, language=language)
         except Exception as exc:  # surface any network/parse failure to the user
             self.root.after(0, self._fetch_failed, exc)
         else:
@@ -104,14 +130,27 @@ class App:
     def _fetch_done(self, data: NeoDBItem) -> None:
         self._data = data
         self.fetch_btn.config(state="normal")
+        self.language_box.config(state="readonly")
         self.make_btn.config(state="normal")
         self.status.set("获取成功，请确认预览并选择路径")
         self._show_preview(data)
 
     def _fetch_failed(self, exc: Exception) -> None:
         self.fetch_btn.config(state="normal")
+        self.language_box.config(state="readonly")
         self.status.set("获取失败")
         messagebox.showerror("Jellyfull", f"获取失败：{exc}")
+
+    def _on_language_changed(self, _event: tk.Event) -> None:
+        if self._data is None:
+            return
+
+        self._data = None
+        self.make_btn.config(state="disabled")
+        self.preview.config(state="normal")
+        self.preview.delete("1.0", "end")
+        self.preview.config(state="disabled")
+        self.status.set("语言已更改，请重新获取元数据")
 
     def _show_preview(self, data: NeoDBItem) -> None:
         lines = [

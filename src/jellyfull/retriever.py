@@ -6,9 +6,15 @@ import requests
 
 from jellyfull.models import NeoDBItem
 
+DEFAULT_METADATA_LANGUAGE = "zh-CN"
+
 
 class NeoDBRetriever:
-    def __init__(self, token: str | None = None):
+    def __init__(
+        self,
+        token: str | None = None,
+        language: str = DEFAULT_METADATA_LANGUAGE,
+    ):
         self._api = {
             "from_url": r"https://neodb.social/api/catalog/fetch",
             "tv": r"https://neodb.social/api/tv/",
@@ -17,6 +23,7 @@ class NeoDBRetriever:
         self._support_mode = ["movie", "tv"]
         self._headers = {
             "User-Agent": "jellyfull/0.1 (+https://github.com/jellyfull)",
+            "Accept-Language": language,
         }
         token = token or os.environ.get("NEODB_TOKEN")
         if token:

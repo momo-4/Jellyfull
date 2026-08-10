@@ -29,8 +29,8 @@ def test_fetch_metadata_chains_url_then_uuid(monkeypatch) -> None:
     calls: list = []
 
     class FakeRetriever:
-        def __init__(self, token=None):
-            calls.append(("init", token))
+        def __init__(self, token=None, language=None):
+            calls.append(("init", token, language))
 
         def retrieve_from_url(self, url):
             calls.append(("url", url))
@@ -47,4 +47,26 @@ def test_fetch_metadata_chains_url_then_uuid(monkeypatch) -> None:
 
     # Then: the uuid detail item comes back, driven by the url stub's category
     assert result.title == "x"
+    assert ("init", None, "zh-CN") in calls
     assert ("uuid", "tv", "u1") in calls
+
+
+def test_fetch_metadata_passes_selected_language(monkeypatch) -> None:
+    """The public orchestration API must pass language to the retriever."""
+    calls: list = []
+
+    class FakeRetriever:
+        def __init__(self, token=None, language=None):
+            calls.append(("init", token, language))
+
+        def retrieve_from_url(self, url):
+            return NeoDBItem(category="movie", uuid="u1")
+
+        def retrieve_from_uuid(self, mode, uuid):
+            return NeoDBItem(title="x")
+
+    monkeypatch.setattr(retriever_module, "NeoDBRetriever", FakeRetriever)
+
+    core.fetch_metadata("https://example.com/x", language="en-US")
+
+    assert calls == [("init", None, "en-US")]
