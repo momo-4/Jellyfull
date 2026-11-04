@@ -1,3 +1,5 @@
+import xml.etree.ElementTree as ET
+
 import pytest
 
 from jellyfull.maker import MovieNfoConflictError, NfoMaker
@@ -326,3 +328,25 @@ def test_season_mode_without_season_number(tmp_path) -> None:
     assert meta["seasonnumber"] is None
     content = (tmp_path / "season.nfo").read_text(encoding="utf-8")
     assert "seasonnumber" not in content
+
+
+@pytest.mark.parametrize("mode", ["movie", "tvshow", "season"])
+def test_actors_written_with_zero_based_sortorder(tmp_path, mode: str) -> None:
+    """Every actor must carry its zero-based billing position as <sortorder>."""
+    # Given: a cast list whose order is not alphabetical
+    maker = NfoMaker(
+        str(tmp_path / "Miracle.mkv") if mode == "movie" else str(tmp_path)
+    )
+    maker.parse_from_neodb(data=_sample_item(actor=["Zed", "Ann", "Moe"]), mode=mode)
+
+    # When: building the nfo
+    nfo = maker.make()
+
+    # Then: the actors keep list order and each carries index 0..n-1 after <type>
+    root = ET.fromstring(nfo)
+    actors = [
+        (el.findtext("name"), el.findtext("sortorder")) for el in root.findall("actor")
+    ]
+    assert actors == [("Zed", "0"), ("Ann", "1"), ("Moe", "2")]
+    for actor_el in root.findall("actor"):
+        assert [child.tag for child in actor_el] == ["name", "type", "sortorder"]

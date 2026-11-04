@@ -152,10 +152,11 @@ class NfoMaker:
             ET.SubElement(root, "credits").text = writer
         if data["rating"] is not None:
             ET.SubElement(root, "rating").text = str(data["rating"])
-        for actor in data["actors"]:
+        for index, actor in enumerate(data["actors"]):
             actor_el = ET.SubElement(root, "actor")
             ET.SubElement(actor_el, "name").text = actor
             ET.SubElement(actor_el, "type").text = "Actor"
+            ET.SubElement(actor_el, "sortorder").text = str(index)
 
         if data["mode"] == "season" and data["seasonnumber"] is not None:
             ET.SubElement(root, "seasonnumber").text = data["seasonnumber"]
