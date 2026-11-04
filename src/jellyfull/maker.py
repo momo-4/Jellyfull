@@ -199,6 +199,7 @@ class NfoMaker:
             save_path,
             mode="w",
             encoding="utf-8",
+            newline="\n",
         ) as f:
             f.write(self.nfo)
 

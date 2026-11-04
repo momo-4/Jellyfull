@@ -278,6 +278,40 @@ def test_season_mode_writes_seasonnumber(tmp_path) -> None:
     assert "<seasonnumber>2</seasonnumber>" in content
 
 
+@pytest.mark.parametrize(
+    ("mode", "nfo_name"),
+    [
+        ("movie", "Miracle.nfo"),
+        ("tvshow", "tvshow.nfo"),
+        ("season", "season.nfo"),
+    ],
+)
+def test_save_writes_lf_only_utf8_without_bom(
+    tmp_path, mode: str, nfo_name: str
+) -> None:
+    """Saved NFOs must keep LF endings instead of the platform's CRLF translation."""
+    # Given: a maker pointed at a temp dir (or a movie file inside it)
+    target = str(tmp_path / "Miracle.mkv") if mode == "movie" else str(tmp_path)
+    maker = NfoMaker(target)
+    maker.parse_from_neodb(data=_sample_item(), mode=mode)
+
+    # When: building and saving
+    maker.make()
+    maker.save()
+
+    # Then: the bytes carry no CR, start with the exact declaration, end with
+    # exactly one newline and are UTF-8 without a BOM
+    data = (tmp_path / nfo_name).read_bytes()
+    assert b"\r" not in data
+    assert data.startswith(
+        b'<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n'
+    )
+    assert data.endswith(b">\n")
+    assert not data.endswith(b"\n\n")
+    assert not data.startswith(b"\xef\xbb\xbf")
+    assert data.decode("utf-8")
+
+
 def test_season_mode_without_season_number(tmp_path) -> None:
     """Season mode must not emit a seasonnumber element when the source lacks it."""
     # Given: season data with no season_number
