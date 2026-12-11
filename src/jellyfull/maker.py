@@ -20,11 +20,16 @@ class MovieNfoConflictError(FileExistsError):
 
 
 def _load_language_map() -> dict[str, str]:
-    rows = (
-        open(os.path.join(os.path.dirname(__file__), "iso639-1.tsv"), encoding="utf-8")
+    # ISO 639-1 plus the few ISO 639-3 codes NeoDB emits (e.g. cmn, yue).
+    rows = [
+        line
+        for name in ("iso639-1.tsv", "iso639-3.tsv")
+        for line in open(
+            os.path.join(os.path.dirname(__file__), name), encoding="utf-8"
+        )
         .read()
         .splitlines()[1:]
-    )
+    ]
     return {
         r[0].lower(): r[1]
         for line in rows
@@ -100,10 +105,7 @@ class NfoMaker:
             "releasedate": premiered,
             "genre": self.localize_genres(data.genre),
             "country": data.area,
-            "tag": [
-                self._language_map.get(lang.strip().lower(), lang)
-                for lang in data.language
-            ],
+            "tag": [t for lang in data.language if (t := self._language_tag(lang))],
             "actors": data.actor,
             "imdbid": data.imdb,
         }
@@ -152,10 +154,11 @@ class NfoMaker:
             ET.SubElement(root, "credits").text = writer
         if data["rating"] is not None:
             ET.SubElement(root, "rating").text = str(data["rating"])
-        for actor in data["actors"]:
+        for index, actor in enumerate(data["actors"]):
             actor_el = ET.SubElement(root, "actor")
             ET.SubElement(actor_el, "name").text = actor
             ET.SubElement(actor_el, "type").text = "Actor"
+            ET.SubElement(actor_el, "sortorder").text = str(index)
 
         if data["mode"] == "season" and data["seasonnumber"] is not None:
             ET.SubElement(root, "seasonnumber").text = data["seasonnumber"]
@@ -199,8 +202,16 @@ class NfoMaker:
             save_path,
             mode="w",
             encoding="utf-8",
+            newline="\n",
         ) as f:
             f.write(self.nfo)
+
+    @classmethod
+    def _language_tag(cls, lang: str) -> str | None:
+        code = lang.strip().lower()
+        if code == "x":  # NeoDB's "unknown language" marker
+            return None
+        return cls._language_map.get(code.split("-")[0], lang.strip())
 
     _GENRE_LOOKUP: dict[str, str] = {k.lower(): v for k, v in _GENRE_MAP.items()}
 

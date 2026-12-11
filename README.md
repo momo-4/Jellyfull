@@ -82,7 +82,7 @@ uv run python packaging/build.py
 ```
 产物为 `dist/jellyfull.exe`（单文件、无控制台窗口，约 13 MB），双击即可运行。
 - 版本号取自 `src/jellyfull/__init__.py` 的 `__version__`，会自动写入 exe 的文件属性（右键 → 属性 → 详细信息）。
-- `iso639-1.tsv` 等数据文件已自动打包进去，无需额外操作。
+- `iso639-1.tsv`、`iso639-3.tsv` 等数据文件已自动打包进去，无需额外操作。
 - 该脚本仅在 Windows 上生成 exe；打包逻辑本身跨平台，在 macOS / Linux 上运行同样会产出对应平台的可执行文件（Windows 专属的版本资源会被自动忽略）。
 
 ## Jellyfull没有什么功能

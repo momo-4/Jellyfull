@@ -1,3 +1,5 @@
+import xml.etree.ElementTree as ET
+
 import pytest
 
 from jellyfull.maker import MovieNfoConflictError, NfoMaker
@@ -101,6 +103,31 @@ def test_parse_from_neodb_passes_through_unknown_language() -> None:
 
     # Then: the raw code survives
     assert meta["tag"] == ["xx"]
+
+
+@pytest.mark.parametrize(
+    ("codes", "expected"),
+    [
+        (["cmn", "yue"], ["汉语普通话", "粤语"]),
+        (["nan", "wuu", "hak"], ["闽南语", "吴语", "客家语"]),
+        (["zh", "zh-cn", "zh-TW"], ["汉语（中文）"] * 3),
+        (["x", " ja "], ["日语"]),
+        (["xx"], ["xx"]),
+    ],
+)
+def test_parse_from_neodb_language_tag_variants(
+    codes: list[str], expected: list[str]
+) -> None:
+    """NeoDB dialect codes, regional subtags and the unknown marker."""
+    # Given: data carrying NeoDB-style language codes
+    maker = NfoMaker("/media/show")
+    item = _sample_item(language=codes)
+
+    # When: parsing
+    meta = maker.parse_from_neodb(data=item, mode="tvshow")
+
+    # Then: tags are localized, "x" is dropped, unknown codes pass through
+    assert meta["tag"] == expected
 
 
 def test_convert_multiword_genre() -> None:
@@ -278,6 +305,40 @@ def test_season_mode_writes_seasonnumber(tmp_path) -> None:
     assert "<seasonnumber>2</seasonnumber>" in content
 
 
+@pytest.mark.parametrize(
+    ("mode", "nfo_name"),
+    [
+        ("movie", "Miracle.nfo"),
+        ("tvshow", "tvshow.nfo"),
+        ("season", "season.nfo"),
+    ],
+)
+def test_save_writes_lf_only_utf8_without_bom(
+    tmp_path, mode: str, nfo_name: str
+) -> None:
+    """Saved NFOs must keep LF endings instead of the platform's CRLF translation."""
+    # Given: a maker pointed at a temp dir (or a movie file inside it)
+    target = str(tmp_path / "Miracle.mkv") if mode == "movie" else str(tmp_path)
+    maker = NfoMaker(target)
+    maker.parse_from_neodb(data=_sample_item(), mode=mode)
+
+    # When: building and saving
+    maker.make()
+    maker.save()
+
+    # Then: the bytes carry no CR, start with the exact declaration, end with
+    # exactly one newline and are UTF-8 without a BOM
+    data = (tmp_path / nfo_name).read_bytes()
+    assert b"\r" not in data
+    assert data.startswith(
+        b'<?xml version="1.0" encoding="utf-8" standalone="yes"?>\n'
+    )
+    assert data.endswith(b">\n")
+    assert not data.endswith(b"\n\n")
+    assert not data.startswith(b"\xef\xbb\xbf")
+    assert data.decode("utf-8")
+
+
 def test_season_mode_without_season_number(tmp_path) -> None:
     """Season mode must not emit a seasonnumber element when the source lacks it."""
     # Given: season data with no season_number
@@ -292,3 +353,25 @@ def test_season_mode_without_season_number(tmp_path) -> None:
     assert meta["seasonnumber"] is None
     content = (tmp_path / "season.nfo").read_text(encoding="utf-8")
     assert "seasonnumber" not in content
+
+
+@pytest.mark.parametrize("mode", ["movie", "tvshow", "season"])
+def test_actors_written_with_zero_based_sortorder(tmp_path, mode: str) -> None:
+    """Every actor must carry its zero-based billing position as <sortorder>."""
+    # Given: a cast list whose order is not alphabetical
+    maker = NfoMaker(
+        str(tmp_path / "Miracle.mkv") if mode == "movie" else str(tmp_path)
+    )
+    maker.parse_from_neodb(data=_sample_item(actor=["Zed", "Ann", "Moe"]), mode=mode)
+
+    # When: building the nfo
+    nfo = maker.make()
+
+    # Then: the actors keep list order and each carries index 0..n-1 after <type>
+    root = ET.fromstring(nfo)
+    actors = [
+        (el.findtext("name"), el.findtext("sortorder")) for el in root.findall("actor")
+    ]
+    assert actors == [("Zed", "0"), ("Ann", "1"), ("Moe", "2")]
+    for actor_el in root.findall("actor"):
+        assert [child.tag for child in actor_el] == ["name", "type", "sortorder"]
