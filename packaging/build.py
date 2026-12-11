@@ -24,11 +24,10 @@ IS_WINDOWS = sys.platform == "win32"
 
 def main() -> None:
     # --add-data separator is os.pathsep: ";" on Windows, ":" on Linux/macOS.
-    data = (
-        os.path.join(ROOT, "src", "jellyfull", "iso639-1.tsv")
-        + os.pathsep
-        + "jellyfull"
-    )
+    data = [
+        os.path.join(ROOT, "src", "jellyfull", name) + os.pathsep + "jellyfull"
+        for name in ("iso639-1.tsv", "iso639-3.tsv")
+    ]
 
     args = [
         os.path.join(HERE, "main.py"),
@@ -39,8 +38,7 @@ def main() -> None:
         "jellyfull",
         "--paths",
         os.path.join(ROOT, "src"),
-        "--add-data",
-        data,
+        *[arg for d in data for arg in ("--add-data", d)],
         "--distpath",
         os.path.join(ROOT, "dist"),
         "--workpath",

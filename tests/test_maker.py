@@ -105,6 +105,31 @@ def test_parse_from_neodb_passes_through_unknown_language() -> None:
     assert meta["tag"] == ["xx"]
 
 
+@pytest.mark.parametrize(
+    ("codes", "expected"),
+    [
+        (["cmn", "yue"], ["汉语普通话", "粤语"]),
+        (["nan", "wuu", "hak"], ["闽南语", "吴语", "客家语"]),
+        (["zh", "zh-cn", "zh-TW"], ["汉语（中文）"] * 3),
+        (["x", " ja "], ["日语"]),
+        (["xx"], ["xx"]),
+    ],
+)
+def test_parse_from_neodb_language_tag_variants(
+    codes: list[str], expected: list[str]
+) -> None:
+    """NeoDB dialect codes, regional subtags and the unknown marker."""
+    # Given: data carrying NeoDB-style language codes
+    maker = NfoMaker("/media/show")
+    item = _sample_item(language=codes)
+
+    # When: parsing
+    meta = maker.parse_from_neodb(data=item, mode="tvshow")
+
+    # Then: tags are localized, "x" is dropped, unknown codes pass through
+    assert meta["tag"] == expected
+
+
 def test_convert_multiword_genre() -> None:
     """Multi-word genres must map correctly (regression for capitalize() bug)."""
     # Given: NeoDB genres whose map keys contain multiple words / mixed case
